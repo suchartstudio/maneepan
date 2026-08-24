@@ -258,12 +258,11 @@
 
       async function fetchAndRecordPrice() {
             try {
-                const targetUrl = 'https://classic.goldtraders.or.th/default.aspx';
+                // 🌟 ใช้ Firebase Proxy ที่สร้างเอง (ความเสถียร 100%)
+                const proxyUrl = "https://us-central1-goldshop-d5860.cloudfunctions.net/goldProxy";
                 
-                // 🌟 แก้ไข Proxy จาก corsproxy.io เป็น api.allorigins.win
-                const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
-                
-                const res = await fetch(proxyUrl);
+                // ดึงข้อมูลผ่าน Proxy ของเรา
+                const res = await fetch(proxyUrl, { cache: 'no-store' });
                 const htmlString = await res.text();
 
                 const parser = new DOMParser();
