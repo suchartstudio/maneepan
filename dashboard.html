@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ร้านทองแม่แตง - Dashboard สถิติราคาทอง</title>
+    <!-- เพิ่มบรรทัดนี้เพื่อแก้ไข Error 404 favicon.ico -->
+    <link rel="icon" type="image/png" href="logo.png">
+    
     <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
@@ -65,7 +68,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import { getFirestore, collection, addDoc, query, orderBy, getDocs, limit, where } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
-        // ตั้งค่า Firebase ตามที่คุณให้มา
+        // ตั้งค่า Firebase
         const firebaseConfig = {
             apiKey: "AIzaSyCypw3-0kmRKQCtMuVakq4dL-IfQ3UIAG4",
             authDomain: "goldshop-d5860.firebaseapp.com",
@@ -82,7 +85,6 @@
         let goldChartInstance = null;
         let currentMode = 'daily';
         
-        // ตัวแปรเก็บข้อมูลเพื่อวาดกราฟ
         let dailyLabels = [];
         let dailyPrices = [];
         let monthlyLabels = [];
@@ -94,12 +96,10 @@
             return Math.round(num).toLocaleString('en-US');
         }
 
-        // ฟังก์ชันจัดรูปแบบเวลาเป็น HH:MM
         function formatTime(dateObj) {
             return dateObj.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
         }
 
-        // ฟังก์ชันจัดรูปแบบวันที่เป็น DD/MM/YYYY
         function formatDate(dateObj) {
             return dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
         }
@@ -111,7 +111,6 @@
                 goldChartInstance.destroy(); 
             }
 
-            // ถ้าไม่มีข้อมูล ให้สร้างกราฟเปล่า
             if (dataLabels.length === 0) {
                 dataLabels = ['ไม่มีข้อมูล'];
                 dataValues = [0];
@@ -119,7 +118,7 @@
 
             let minVal = Math.min(...dataValues) - 200;
             let maxVal = Math.max(...dataValues) + 200;
-            if (dataValues[0] === 0) { minVal = 0; maxVal = 100; } // กรณีไม่มีข้อมูล
+            if (dataValues[0] === 0) { minVal = 0; maxVal = 100; } 
 
             goldChartInstance = new Chart(ctx, {
                 type: 'line',
@@ -188,34 +187,27 @@
             }
         };
 
-        // ฟังก์ชันดึงประวัติราคาจาก Firebase เพื่อมาสร้างกราฟ
         async function loadHistoryFromFirebase() {
             try {
-                // คำนวณเวลาเริ่มต้นของวันนี้ (00:00:00)
                 const startOfToday = new Date();
                 startOfToday.setHours(0, 0, 0, 0);
 
-                // ดึงข้อมูลทั้งหมดเรียงตามเวลา
                 const q = query(collection(db, "price_history"), orderBy("timestamp", "asc"));
                 const querySnapshot = await getDocs(q);
 
                 let dLabels = [];
                 let dPrices = [];
-                
-                // สำหรับกราฟรายเดือน (เก็บแค่วันละ 1 ราคา ล่าสุดของวันนั้น)
                 let monthlyMap = new Map();
 
                 querySnapshot.forEach((doc) => {
                     const data = doc.data();
                     const recordDate = data.timestamp.toDate();
                     
-                    // แยกเก็บสำหรับรายวัน (เฉพาะของวันนี้)
                     if (recordDate >= startOfToday) {
                         dLabels.push(formatTime(recordDate));
                         dPrices.push(data.buyPrice);
                     }
 
-                    // แยกเก็บสำหรับรายเดือน
                     monthlyMap.set(formatDate(recordDate), data.buyPrice);
                 });
 
@@ -225,24 +217,21 @@
                 monthlyLabels = Array.from(monthlyMap.keys());
                 monthlyPrices = Array.from(monthlyMap.values());
 
-                // อัปเดตกราฟบนหน้าจอตามโหมดปัจจุบัน
                 if(currentMode === 'daily') {
                     renderChart(dailyLabels, dailyPrices);
                 } else {
                     renderChart(monthlyLabels, monthlyPrices);
                 }
 
-                // อัปเดตตัวแปรราคาสุดท้าย เพื่อเอาไว้เทียบตอนดึง API รอบถัดไป
                 if (dPrices.length > 0) {
                     lastRecordedPrice = dPrices[dPrices.length - 1];
                 }
 
-                // อัปเดตหน้าปัด "ผลต่าง"
                 if (dPrices.length >= 2) {
                     const diff = dPrices[dPrices.length - 1] - dPrices[dPrices.length - 2];
                     updateChangeCard(diff);
                 } else {
-                    updateChangeCard(0); // ถ้ายอดแรกของวัน ให้เป็น 0
+                    updateChangeCard(0); 
                 }
 
                 document.getElementById('sync-status').innerText = `ซิงก์ข้อมูลกราฟล่าสุดเมื่อ: ${new Date().toLocaleTimeString('th-TH')}`;
@@ -253,7 +242,6 @@
             }
         }
 
-        // ฟังก์ชันอัปเดตสีตัวเลขผลต่างราคา
         function updateChangeCard(change) {
             const changeElement = document.getElementById('price-change');
             if (change > 0) {
@@ -271,7 +259,9 @@
       async function fetchAndRecordPrice() {
             try {
                 const targetUrl = 'https://classic.goldtraders.or.th/default.aspx';
-                const proxyUrl = `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`;
+                
+                // 🌟 แก้ไข Proxy จาก corsproxy.io เป็น api.allorigins.win
+                const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
                 
                 const res = await fetch(proxyUrl);
                 const htmlString = await res.text();
@@ -301,14 +291,8 @@
         // =====================================
         // เริ่มต้นการทำงาน
         // =====================================
-        
-        // 1. โหลดประวัติเดิมจาก Firebase มาวาดกราฟก่อน
         await loadHistoryFromFirebase();
-        
-        // 2. เช็กราคาปัจจุบันจาก API ทันที
         await fetchAndRecordPrice();
-        
-        // 3. ตั้งเวลาให้บอทเช็กราคาทุกๆ 1 นาที
         setInterval(fetchAndRecordPrice, 60000); 
 
     </script>
