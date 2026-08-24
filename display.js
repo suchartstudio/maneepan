@@ -81,11 +81,8 @@ function formatToIntegerPrice(priceStr) {
 // ==========================================
 async function fetchGoldPrice() {
     try {
-        // เติม ?t= timestamp ป้องกัน Proxy และ Browser จำค่าเก่า (Bypass Cache)
-        const targetUrl = `https://classic.goldtraders.or.th/default.aspx?t=${Date.now()}`;
-        
-        // 🌟 แก้ไข Proxy จาก corsproxy.io เป็น api.allorigins.win เพื่อแก้ปัญหา 403 Forbidden
-        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`;
+        // 🌟 ใช้ Firebase Proxy ที่สร้างเอง (ความเสถียร 100%)
+        const proxyUrl = "https://us-central1-goldshop-d5860.cloudfunctions.net/goldProxy";
         
         // สั่ง cache: 'no-store' เพื่อบังคับดึงข้อมูลสดใหม่เสมอ
         const res = await fetch(proxyUrl, { cache: 'no-store' });
