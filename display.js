@@ -2,15 +2,8 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebas
 import { getFirestore, doc, onSnapshot, collection, addDoc, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 // ==========================================
-// 1. ตั้งค่าที่อยู่ของไฟล์สื่อบน GitHub (สามารถเว้นว่างได้เนื่องจากซ่อนสื่อในหน้าแรกแล้ว)
-const GITHUB_BASE_URL = ""; 
-
-const currentPlaylist = [
-    { name: "slide1.jpg", type: "image", url: GITHUB_BASE_URL + "slide1.jpg" },
-    { name: "slide2.jpg", type: "image", url: GITHUB_BASE_URL + "slide2.jpg" },
-    { name: "slide3.jpg", type: "image", url: GITHUB_BASE_URL + "slide3.jpg" },
-    { name: "video.mp4", type: "video", url: GITHUB_BASE_URL + "video.mp4" }
-];
+// 1. กำหนดรายการสื่อ (ตั้งค่าเป็น Array ว่างเนื่องจากไม่ได้เปิดแสดงสื่อ เพื่อป้องกันการดึงไฟล์ที่ไม่มีอยู่)
+const currentPlaylist = []; 
 // ==========================================
 
 const firebaseConfig = {
@@ -77,14 +70,12 @@ function formatToIntegerPrice(priceStr) {
 }
 
 // ==========================================
-// 3. ฟังก์ชันดึงราคาใหม่จาก "สมาคมค้าทองคำ" (อัปเดตป้องกัน Cache)
+// 3. ฟังก์ชันดึงราคาใหม่จาก "สมาคมค้าทองคำ" ผ่าน Firebase Proxy
 // ==========================================
 async function fetchGoldPrice() {
     try {
-        // 🌟 ใช้ Firebase Proxy ที่สร้างเอง (ความเสถียร 100%)
         const proxyUrl = "https://us-central1-goldshop-d5860.cloudfunctions.net/goldProxy";
         
-        // สั่ง cache: 'no-store' เพื่อบังคับดึงข้อมูลสดใหม่เสมอ
         const res = await fetch(proxyUrl, { cache: 'no-store' });
         if (!res.ok) throw new Error("Network response was not ok");
         
@@ -131,17 +122,27 @@ function updateTextData(data) {
     if (data.updateTime !== undefined) document.getElementById('update-time').innerText = data.updateTime;
 }
 
-// ฟังก์ชันเล่นสื่อ (ถูกซ่อนใน HTML แล้ว แต่คงไว้เพื่อป้องกัน Error)
+// ==========================================
+// 4. ฟังก์ชันจัดการเล่นสื่อ (แก้ไขป้องกัน Memory Leak และ Request รวดเร็วเกินไป)
+// ==========================================
 function playCurrentMedia() {
     const mediaContainer = document.getElementById('media-container');
-    if(!mediaContainer) return;
-
-    if (currentPlaylist.length === 0) {
-        mediaContainer.innerHTML = `<div style="width:100%; height:100%; display:flex; align-items:center; justify-content:center; background:#333; color:#fff; font-size:2vw;">ไม่พบไฟล์สื่อ...</div>`;
+    
+    // ตรวจสอบว่าหากไม่มี Container, Container ถูกสั่งซ่อน (display: none), หรือ Playlist ว่างเปล่า ให้หยุดทันที
+    if (!mediaContainer || window.getComputedStyle(mediaContainer).display === 'none' || currentPlaylist.length === 0) {
         return;
     }
-    
+
     clearTimeout(imageTimer);
+    
+    // ทำความสะอาด HTMLVideoElement เดิมใน memory ป้องกัน WebMediaPlayer ล้น
+    const existingVideos = mediaContainer.querySelectorAll('video');
+    existingVideos.forEach(v => {
+        v.pause();
+        v.removeAttribute('src');
+        v.load();
+    });
+    
     if (currentMediaIndex >= currentPlaylist.length) currentMediaIndex = 0; 
     const currentFile = currentPlaylist[currentMediaIndex];
 
@@ -154,13 +155,21 @@ function playCurrentMedia() {
         videoEl.playsInline = true;
         videoEl.style.cssText = "width: 100%; height: 100%; object-fit: fill; background-color: #000;";
 
-        videoEl.onended = () => { currentMediaIndex++; playCurrentMedia(); };
-        videoEl.onerror = () => { currentMediaIndex++; playCurrentMedia(); };
+        let isHandled = false;
+        const nextStep = () => {
+            if (isHandled) return;
+            isHandled = true;
+            currentMediaIndex++;
+            setTimeout(playCurrentMedia, 3000); // ป้องกัน Infinite Loop ด้วยการหน่วงเวลา 3 วินาทีก่อนลองใหม่
+        };
+
+        videoEl.onended = nextStep;
+        videoEl.onerror = nextStep;
 
         mediaContainer.appendChild(videoEl);
         let playPromise = videoEl.play();
         if (playPromise !== undefined) {
-            playPromise.catch(() => { currentMediaIndex++; playCurrentMedia(); });
+            playPromise.catch(() => { nextStep(); });
         }
     } 
     else {
@@ -191,7 +200,9 @@ function playCurrentMedia() {
             }
             imageTimer = setTimeout(() => { currentMediaIndex++; playCurrentMedia(); }, IMAGE_DURATION); 
         };
-        nextImg.onerror = () => { currentMediaIndex++; playCurrentMedia(); };
+        nextImg.onerror = () => { 
+            setTimeout(() => { currentMediaIndex++; playCurrentMedia(); }, 3000); 
+        };
     }
 }
 
@@ -204,7 +215,7 @@ onSnapshot(doc(db, "branches", branchId), async (docSnap) => {
         if (autoFetchInterval) clearInterval(autoFetchInterval);
 
         if (config.isAutoMode) {
-            const goldPrice = await fetchGoldPrice(); // เรียกใช้ API สมาคมฯ ใหม่
+            const goldPrice = await fetchGoldPrice();
             if (goldPrice && goldPrice.barBuy !== "-") {
                 updateTextData({ ...config, ...goldPrice }); 
                 checkAndRecordPrice(goldPrice.rawBarBuy); 
@@ -213,7 +224,7 @@ onSnapshot(doc(db, "branches", branchId), async (docSnap) => {
             }
 
             autoFetchInterval = setInterval(async () => {
-                const freshPrice = await fetchGoldPrice(); // ตรวจสอบราคาทุกนาที
+                const freshPrice = await fetchGoldPrice();
                 if (freshPrice && freshPrice.barBuy !== "-") {
                     updateTextData({ ...config, ...freshPrice });
                     checkAndRecordPrice(freshPrice.rawBarBuy);
@@ -223,16 +234,14 @@ onSnapshot(doc(db, "branches", branchId), async (docSnap) => {
         } else {
             const manualConfig = { ...config };
             
-            // --- ส่วนที่ปรับปรุง: โหมดกำหนดเอง คำนวณหัก 5% อัตโนมัติ ---
             if (manualConfig.barBuy) {
                 const rawManualPrice = parseFloat(manualConfig.barBuy.toString().replace(/,/g, ''));
                 checkAndRecordPrice(rawManualPrice);
                 
-                // คำนวณราคาทองรูปพรรณ (รับซื้อ) จากราคาทองแท่ง (รับซื้อ) ที่ตั้งเอง
                 const calculatedManualOrnBuy = Math.round(rawManualPrice * 0.95);
                 
                 manualConfig.barBuy = formatToIntegerPrice(manualConfig.barBuy);
-                manualConfig.ornamentBuy = calculatedManualOrnBuy.toLocaleString('en-US'); // แทนที่ค่าเดิม
+                manualConfig.ornamentBuy = calculatedManualOrnBuy.toLocaleString('en-US');
             }
             
             if (manualConfig.barSell) manualConfig.barSell = formatToIntegerPrice(manualConfig.barSell);
