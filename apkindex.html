@@ -14,6 +14,9 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Firebase Compat SDK v10.12.2 (Fail-safe across all mobile browsers & hosts) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
   <style>
     body {
@@ -98,6 +101,10 @@
           <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
           กำลังเชื่อมต่อ Firebase...
         </span>
+        <button id="lock-admin-btn" onclick="lockAdminSession()" class="hidden items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>ล็อกหน้าจอ (ออกจากระบบ)</span>
+        </button>
         <button id="switch-to-admin-btn" onclick="goToAdmin()" class="hidden items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition">
           <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
           <span>หน้าจัดการ</span>
@@ -108,6 +115,71 @@
 
   <!-- Main Content Area -->
   <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-10">
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 0: ADMIN PASSWORD LOCK SCREEN (PIN: 878556)                      -->
+    <!-- ===================================================================== -->
+    <div id="admin-login-view" class="hidden max-w-md mx-auto my-auto">
+      <div class="neon-card neon-border-cyan rounded-3xl p-6 sm:p-8 text-center space-y-6 relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-cyan-400 via-blue-500 to-indigo-500"></div>
+
+        <div class="w-16 h-16 rounded-2xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-400 flex items-center justify-center mx-auto shadow-lg shadow-cyan-500/15">
+          <i data-lucide="key-round" class="w-8 h-8"></i>
+        </div>
+
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 mb-2">
+            ADMIN ACCESS REQUIRED
+          </span>
+          <h2 class="text-2xl font-bold text-white">ยืนยันรหัสผ่านผู้ดูแลระบบ</h2>
+          <p class="text-sm text-slate-400 mt-1">กรุณากรอกรหัสผ่าน 6 หลักเพื่อเข้าสู่หน้าสร้างลิงก์และจัดการระบบ</p>
+        </div>
+
+        <form id="admin-login-form" class="space-y-4">
+          <div class="relative">
+            <input 
+              type="password" 
+              id="admin-pin-input" 
+              inputmode="numeric"
+              maxlength="12"
+              autocomplete="off"
+              placeholder="กรอกรหัสผ่าน..."
+              class="w-full px-4 py-3.5 rounded-2xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/15 outline-none text-center text-2xl font-mono font-bold tracking-[0.35em] text-cyan-300 transition"
+            />
+          </div>
+
+          <p id="login-error-msg" class="hidden text-sm font-semibold text-rose-400 bg-rose-950/50 border border-rose-500/30 rounded-xl py-2 px-3">
+            รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง
+          </p>
+
+          <!-- Touch Numeric Keypad -->
+          <div class="grid grid-cols-3 gap-2.5 pt-1 select-none">
+            <button type="button" onclick="appendPinDigit('1')" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-500/20 border border-slate-800 text-lg font-mono font-bold text-white transition">1</button>
+            <button type="button" onclick="appendPinDigit('2')" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-500/20 border border-slate-800 text-lg font-mono font-bold text-white transition">2</button>
+            <button type="button" onclick="appendPinDigit('3')" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-500/20 border border-slate-800 text-lg font-mono font-bold text-white transition">3</button>
+            <button type="button" onclick="appendPinDigit('4')" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-500/20 border border-slate-800 text-lg font-mono font-bold text-white transition">4</button>
+            <button type="button" onclick="appendPinDigit('5')" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-500/20 border border-slate-800 text-lg font-mono font-bold text-white transition">5</button>
+            <button type="button" onclick="appendPinDigit('6')" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-500/20 border border-slate-800 text-lg font-mono font-bold text-white transition">6</button>
+            <button type="button" onclick="appendPinDigit('7')" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-500/20 border border-slate-800 text-lg font-mono font-bold text-white transition">7</button>
+            <button type="button" onclick="appendPinDigit('8')" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-500/20 border border-slate-800 text-lg font-mono font-bold text-white transition">8</button>
+            <button type="button" onclick="appendPinDigit('9')" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-500/20 border border-slate-800 text-lg font-mono font-bold text-white transition">9</button>
+            <button type="button" onclick="clearPinInput()" class="py-3 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/30 text-sm font-bold text-rose-300 transition">ล้าง</button>
+            <button type="button" onclick="appendPinDigit('0')" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-cyan-500/20 border border-slate-800 text-lg font-mono font-bold text-white transition">0</button>
+            <button type="button" onclick="backspacePinDigit()" class="py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 flex items-center justify-center transition" title="ลบตัวเลข">
+              <i data-lucide="delete" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <button 
+            type="submit"
+            class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-bold text-base sm:text-lg shadow-lg shadow-cyan-500/25 flex items-center justify-center gap-2 transition active:scale-[0.99]"
+          >
+            <i data-lucide="unlock" class="w-5 h-5 stroke-[2.5]"></i>
+            <span>เข้าสู่ระบบ</span>
+          </button>
+        </form>
+      </div>
+    </div>
 
     <!-- ===================================================================== -->
     <!-- VIEW 1: ADMIN / LINK GENERATOR DASHBOARD                              -->
@@ -151,15 +223,15 @@
                 <span id="url-source-text">ตรวจพบลิงก์ตรง GitHub Raw (.apk) — ดาวน์โหลดบนมือถือได้ทันที</span>
               </div>
             </div>
-
-            <!-- App Label / Customer Name -->
+            <!-- App Label / Customer Name (MANDATORY) -->
             <div>
               <label for="label-input" class="block text-sm sm:text-base font-semibold text-slate-200 mb-2">
-                ชื่อแอป / เวอร์ชัน / หมายเหตุลูกค้า
+                ชื่อแอป / เวอร์ชัน / หมายเหตุลูกค้า <span class="text-rose-400">* (จำเป็นต้องกรอก)</span>
               </label>
               <input 
                 type="text" 
                 id="label-input" 
+                required
                 placeholder="เช่น Maneepan App v1.0 - เครื่องคุณสมชาย"
                 class="w-full px-4 py-3.5 rounded-xl bg-slate-950/90 border border-slate-700 focus:border-cyan-400 focus:ring-4 focus:ring-cyan-500/15 outline-none text-sm sm:text-base text-white transition"
               />
@@ -192,7 +264,7 @@
               class="w-full py-4 px-6 rounded-xl bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-bold text-base sm:text-lg shadow-lg shadow-cyan-500/25 flex items-center justify-center gap-2.5 transition active:scale-[0.99]"
             >
               <i data-lucide="sparkles" class="w-5 h-5 stroke-[2.5]"></i>
-              <span>สร้างลิงก์ป้องกันการแชร์ (Generate Secure Link)</span>
+              <span>สร้างลิงค์</span>
             </button>
           </form>
         </div>
@@ -201,8 +273,8 @@
         <div class="lg:col-span-5 neon-card neon-border-cyan rounded-2xl p-6 sm:p-8 flex flex-col justify-between">
           <div>
             <div class="flex items-center justify-between mb-4">
-              <h3 class="text-lg sm:text-xl font-bold text-white">ลิงก์ที่สร้างล่าสุด</h3>
-              <span class="text-xs font-bold px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">READY TO SHARE</span>
+              <h3 class="text-lg sm:text-xl font-bold text-white">ลิงก์และ QR Code ที่สร้าง</h3>
+              <span id="result-status-pill" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">STANDBY</span>
             </div>
 
             <!-- Empty Placeholder -->
@@ -210,8 +282,8 @@
               <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 text-cyan-400 flex items-center justify-center mx-auto mb-3">
                 <i data-lucide="qr-code" class="w-8 h-8"></i>
               </div>
-              <p class="text-base font-semibold text-slate-300">ยังไม่มีลิงก์ที่สร้างใหม่</p>
-              <p class="text-sm text-slate-500 mt-1">ตรวจสอบลิงก์ไฟล์ .APK ด้านซ้ายแล้วกดสร้างลิงก์เพื่อรับ URL และ QR Code</p>
+              <p class="text-base font-semibold text-slate-300">ยังไม่มีลิงก์หรือ QR Code</p>
+              <p class="text-sm text-slate-500 mt-1">กรุณาป้อน <strong>"ชื่อแอป / เวอร์ชัน / หมายเหตุลูกค้า"</strong> ด้านซ้าย แล้วกดปุ่ม <strong>"สร้างลิงค์"</strong></p>
             </div>
 
             <!-- Active Generated Result -->
@@ -490,22 +562,26 @@
     </div>
   </footer>
 
-  <!-- Firebase Modular SDK (v10.12.2) & Application Logic -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
-    import { 
-      getDatabase, 
-      ref, 
-      set, 
-      get, 
-      update, 
-      remove, 
-      onValue 
-    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+  <!-- Fail-Safe Application Logic (Firebase Compat SDK - No Module Import Issues) -->
+  <script>
+    // =========================================================================
+    // 0. GLOBAL FAIL-SAFE ERROR TRAP (Prevents Silent Blank White Screen)
+    // =========================================================================
+    window.onerror = function(message, source, lineno) {
+      var loadingEl = document.getElementById('state-loading');
+      if (loadingEl && !loadingEl.classList.contains('hidden')) {
+        loadingEl.classList.add('hidden');
+        var invalidEl = document.getElementById('state-invalid');
+        if (invalidEl) {
+          invalidEl.classList.remove('hidden');
+          document.getElementById('invalid-title').textContent = 'เกิดข้อผิดพลาดในการโหลดหน้าเว็บ';
+          document.getElementById('invalid-desc').textContent = 'รายละเอียด: ' + message + ' (บรรทัด ' + lineno + ')';
+        }
+      }
+    };
 
     // =========================================================================
-    // 1. FIREBASE CONFIGURATION
+    // 1. FIREBASE CONFIGURATION (COMPAT SDK)
     // =========================================================================
     const firebaseConfig = {
       apiKey: "AIzaSyDMptdLpLEdbeVFKZj82M0gyoV2m_2y5Pk",
@@ -518,13 +594,10 @@
       measurementId: "G-XR4YES682R"
     };
 
-    const app = initializeApp(firebaseConfig);
-    try {
-      getAnalytics(app);
-    } catch (e) {
-      console.warn("Analytics skipped:", e);
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
     }
-    const db = getDatabase(app);
+    const db = firebase.database();
 
     // =========================================================================
     // 2. IN-APP BROWSER DETECTION (LINE, FB, MESSENGER, IG, TIKTOK)
@@ -551,7 +624,6 @@
 
     // =========================================================================
     // 3. DEVICE FINGERPRINTING ENGINE
-    // Combines persistent localStorage UUID + hardware/screen/timezone traits
     // =========================================================================
     function simpleHash(str) {
       let hash = 0;
@@ -564,10 +636,17 @@
     }
 
     function getDeviceSignature() {
-      let storedUuid = localStorage.getItem('apk_guard_device_uuid');
-      if (!storedUuid) {
-        storedUuid = (crypto.randomUUID ? crypto.randomUUID() : 'DEV-' + Date.now() + '-' + Math.random().toString(36).substring(2, 10));
-        localStorage.setItem('apk_guard_device_uuid', storedUuid);
+      let storedUuid = null;
+      try {
+        storedUuid = localStorage.getItem('apk_guard_device_uuid');
+        if (!storedUuid) {
+          storedUuid = (window.crypto && crypto.randomUUID)
+            ? crypto.randomUUID()
+            : 'DEV-' + Date.now() + '-' + Math.random().toString(36).substring(2, 10);
+          localStorage.setItem('apk_guard_device_uuid', storedUuid);
+        }
+      } catch (e) {
+        storedUuid = 'SESSION-' + Math.random().toString(36).substring(2, 10);
       }
 
       const hardwareSignals = [
@@ -575,7 +654,7 @@
         navigator.userAgent || '',
         screen.width + 'x' + screen.height,
         navigator.hardwareConcurrency || '',
-        Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+        (Intl.DateTimeFormat().resolvedOptions().timeZone || '')
       ].join('|');
 
       const hwHash = simpleHash(hardwareSignals);
@@ -620,7 +699,6 @@
       const trimmed = rawUrl.trim();
       if (!trimmed) return null;
 
-      // Check if Google Drive link
       const driveMatch = trimmed.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
       if (driveMatch && driveMatch[1] && trimmed.includes('drive.google.com')) {
         return {
@@ -630,13 +708,11 @@
         };
       }
 
-      // Convert GitHub blob URL to raw URL automatically if user pasted blob link
       let finalUrl = trimmed;
       if (trimmed.includes('github.com') && trimmed.includes('/blob/')) {
         finalUrl = trimmed.replace('/blob/', '/raw/');
       }
 
-      // Extract filename from URL path
       let fileName = 'app-debug.apk';
       try {
         const parsed = new URL(finalUrl);
@@ -659,7 +735,6 @@
       };
     }
 
-    // Live URL source analyzer on Admin form
     const apkUrlInput = document.getElementById('apk-url-input');
     if (apkUrlInput) {
       apkUrlInput.addEventListener('input', (e) => {
@@ -679,7 +754,7 @@
     // =========================================================================
     // 5. TOAST, CONFIRMATION MODAL & SAFE CLIPBOARD HELPERS
     // =========================================================================
-    window.showToast = function(message, type = 'success') {
+    function showToast(message, type = 'success') {
       const container = document.getElementById('toast-container');
       const toast = document.createElement('div');
       const styles = {
@@ -694,7 +769,7 @@
         toast.classList.add('opacity-0', '-translate-y-2');
         setTimeout(() => toast.remove(), 300);
       }, 3400);
-    };
+    }
 
     function askConfirmation(title, message) {
       return new Promise((resolve) => {
@@ -715,7 +790,7 @@
       });
     }
 
-    window.copyTextToClipboard = function(text) {
+    function copyTextToClipboard(text) {
       const textarea = document.createElement('textarea');
       textarea.value = text;
       textarea.style.position = 'fixed';
@@ -729,23 +804,36 @@
         showToast('ไม่สามารถคัดลอกอัตโนมัติได้ กรุณากดค้างเพื่อคัดลอก', 'error');
       }
       document.body.removeChild(textarea);
-    };
+    }
 
-    window.copyCurrentPageUrl = function() {
+    function copyCurrentPageUrl() {
       copyTextToClipboard(window.location.href);
-    };
+    }
 
     // =========================================================================
-    // 6. ROUTING & FIREBASE CONNECTION MONITOR
+    // 6. ROUTING, ADMIN AUTH GATE (878556) & FIREBASE MONITOR
     // =========================================================================
-    const urlParams = new URLSearchParams(window.location.search);
-    const activeToken = urlParams.get('token');
+    const ADMIN_PASSCODE = "878556";
+    const ADMIN_SESSION_KEY = "apk_guard_admin_authenticated";
+    let isAdminDashboardInitialized = false;
 
-    window.goToAdmin = function() {
+    function extractTokenFromUrl() {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('token')) return urlParams.get('token').trim();
+      if (window.location.hash && window.location.hash.includes('token=')) {
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        if (hashParams.get('token')) return hashParams.get('token').trim();
+      }
+      return null;
+    }
+
+    const activeToken = extractTokenFromUrl();
+
+    function goToAdmin() {
       window.location.href = window.location.origin + window.location.pathname;
-    };
+    }
 
-    onValue(ref(db, ".info/connected"), (snap) => {
+    db.ref(".info/connected").on("value", (snap) => {
       const badge = document.getElementById('firebase-status-badge');
       if (snap.val() === true) {
         badge.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35";
@@ -756,26 +844,137 @@
       }
     });
 
+    // Keypad & Password Gate Helpers
+    function appendPinDigit(digit) {
+      const input = document.getElementById('admin-pin-input');
+      if (input.value.length < 12) {
+        input.value += digit;
+      }
+      document.getElementById('login-error-msg').classList.add('hidden');
+    }
+
+    function backspacePinDigit() {
+      const input = document.getElementById('admin-pin-input');
+      input.value = input.value.slice(0, -1);
+      document.getElementById('login-error-msg').classList.add('hidden');
+    }
+
+    function clearPinInput() {
+      const input = document.getElementById('admin-pin-input');
+      input.value = '';
+      document.getElementById('login-error-msg').classList.add('hidden');
+      input.focus();
+    }
+
+    function resetResultPanel() {
+      document.getElementById('result-placeholder').classList.remove('hidden');
+      document.getElementById('result-box').classList.add('hidden');
+      document.getElementById('generated-url-output').value = '';
+      document.getElementById('qrcode-container').innerHTML = '';
+      const pill = document.getElementById('result-status-pill');
+      pill.textContent = 'STANDBY';
+      pill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+    }
+
+    function showAdminLoginGate() {
+      document.getElementById('admin-view').classList.add('hidden');
+      document.getElementById('lock-admin-btn').classList.add('hidden');
+      document.getElementById('lock-admin-btn').classList.remove('inline-flex');
+      resetResultPanel();
+
+      const loginView = document.getElementById('admin-login-view');
+      loginView.classList.remove('hidden');
+      const pinInput = document.getElementById('admin-pin-input');
+      pinInput.value = '';
+      setTimeout(() => pinInput.focus(), 100);
+      lucide.createIcons();
+    }
+
+    function unlockAdminDashboard() {
+      try {
+        sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+      } catch (e) {}
+
+      document.getElementById('admin-login-view').classList.add('hidden');
+      document.getElementById('admin-view').classList.remove('hidden');
+      const lockBtn = document.getElementById('lock-admin-btn');
+      lockBtn.classList.remove('hidden');
+      lockBtn.classList.add('inline-flex');
+
+      // Ensure no link or QR code is pre-generated on dashboard open
+      resetResultPanel();
+
+      if (!isAdminDashboardInitialized) {
+        initAdminDashboard();
+        isAdminDashboardInitialized = true;
+      }
+      lucide.createIcons();
+    }
+
+    function lockAdminSession() {
+      try {
+        sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      } catch (e) {}
+      resetResultPanel();
+      showToast('ล็อกหน้าจอผู้ดูแลระบบเรียบร้อยแล้ว', 'info');
+      showAdminLoginGate();
+    }
+
+    document.getElementById('admin-login-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const pinInput = document.getElementById('admin-pin-input');
+      const enteredPin = pinInput.value.trim();
+
+      if (enteredPin === ADMIN_PASSCODE) {
+        document.getElementById('login-error-msg').classList.add('hidden');
+        pinInput.value = '';
+        showToast('เข้าสู่ระบบผู้ดูแลสำเร็จ');
+        unlockAdminDashboard();
+      } else {
+        document.getElementById('login-error-msg').classList.remove('hidden');
+        pinInput.value = '';
+        pinInput.focus();
+        showToast('รหัสผ่านไม่ถูกต้อง', 'error');
+      }
+    });
+
+    // Entry Routing:
+    // - If ?token=... or #token=... exists -> Visitor Download Portal (No Admin Password)
+    // - Otherwise -> Admin Login Gate (Password 878556 required)
     if (activeToken) {
       document.getElementById('download-view').classList.remove('hidden');
       document.getElementById('switch-to-admin-btn').classList.remove('hidden');
       document.getElementById('switch-to-admin-btn').classList.add('inline-flex');
       initDownloadPortal(activeToken);
     } else {
-      document.getElementById('admin-view').classList.remove('hidden');
-      initAdminDashboard();
+      let alreadyAuthenticated = false;
+      try {
+        alreadyAuthenticated = (sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true');
+      } catch (e) {}
+
+      if (alreadyAuthenticated) {
+        unlockAdminDashboard();
+      } else {
+        showAdminLoginGate();
+      }
     }
 
     // =========================================================================
-    // 7. MODE 1: ADMIN DASHBOARD LOGIC
+    // 7. MODE 1: ADMIN DASHBOARD LOGIC (Generate ONLY when label is entered & button clicked)
     // =========================================================================
     function generateSecureToken() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-      const array = new Uint32Array(14);
-      crypto.getRandomValues(array);
       let token = '';
-      for (let i = 0; i < array.length; i++) {
-        token += chars[array[i] % chars.length];
+      if (window.crypto && crypto.getRandomValues) {
+        const array = new Uint32Array(14);
+        crypto.getRandomValues(array);
+        for (let i = 0; i < array.length; i++) {
+          token += chars[array[i] % chars.length];
+        }
+      } else {
+        for (let i = 0; i < 14; i++) {
+          token += chars[Math.floor(Math.random() * chars.length)];
+        }
       }
       return token;
     }
@@ -785,19 +984,39 @@
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+
+        // Double check admin session before allowing generation
+        let isAuthed = false;
+        try {
+          isAuthed = (sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true');
+        } catch (err) {}
+        if (!isAuthed) {
+          showAdminLoginGate();
+          return;
+        }
+
         const rawUrl = document.getElementById('apk-url-input').value;
-        const labelInput = document.getElementById('label-input').value.trim();
+        const labelInputEl = document.getElementById('label-input');
+        const labelValue = labelInputEl.value.trim();
         const lockMode = document.querySelector('input[name="lockMode"]:checked').value;
+
+        // Mandatory validation: Customer / App Label MUST be entered
+        if (!labelValue) {
+          showToast('กรุณากรอก "ชื่อแอป / เวอร์ชัน / หมายเหตุลูกค้า" ก่อนสร้างลิงค์', 'error');
+          labelInputEl.focus();
+          return;
+        }
 
         const urlInfo = resolveApkDownloadInfo(rawUrl);
         if (!urlInfo) {
           showToast('กรุณากรอก URL ของไฟล์ .apk ให้ถูกต้อง', 'error');
+          document.getElementById('apk-url-input').focus();
           return;
         }
 
         const btn = document.getElementById('generate-btn');
         btn.disabled = true;
-        btn.innerHTML = `<span>กำลังบันทึกลิงก์ลง Firebase...</span>`;
+        btn.innerHTML = `<span>กำลังบันทึกลิงค์ลง Firebase...</span>`;
 
         try {
           const token = generateSecureToken();
@@ -806,8 +1025,8 @@
             apkUrl: urlInfo.downloadUrl,
             fileName: urlInfo.fileName,
             sourceType: urlInfo.sourceType,
-            label: labelInput || `Maneepan APK (${token.slice(0, 5)})`,
-            lockMode: lockMode, // 'first_device' or 'strict_once'
+            label: labelValue,
+            lockMode: lockMode,
             createdAt: Date.now(),
             lockedDeviceId: null,
             lockedDeviceSummary: null,
@@ -817,7 +1036,7 @@
             revoked: false
           };
 
-          await set(ref(db, `apk_links/${token}`), record);
+          await db.ref(`apk_links/${token}`).set(record);
 
           const baseUrl = window.location.origin + window.location.pathname;
           const shareUrl = `${baseUrl}?token=${token}`;
@@ -825,6 +1044,10 @@
           document.getElementById('result-placeholder').classList.add('hidden');
           document.getElementById('result-box').classList.remove('hidden');
           document.getElementById('generated-url-output').value = shareUrl;
+
+          const pill = document.getElementById('result-status-pill');
+          pill.textContent = 'READY TO SHARE';
+          pill.className = 'text-xs font-bold px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
 
           const qrContainer = document.getElementById('qrcode-container');
           qrContainer.innerHTML = '';
@@ -837,8 +1060,8 @@
             correctLevel: QRCode.CorrectLevel.M
           });
 
-          showToast('สร้างลิงก์ดาวน์โหลดเฉพาะเครื่องสำเร็จ!');
-          document.getElementById('label-input').value = '';
+          showToast(`สร้างลิงค์สำหรับ "${labelValue}" สำเร็จ!`);
+          labelInputEl.value = '';
         } catch (err) {
           console.error("Firebase Save Error:", err);
           if (err.code === 'PERMISSION_DENIED') {
@@ -848,13 +1071,13 @@
           }
         } finally {
           btn.disabled = false;
-          btn.innerHTML = `<i data-lucide="sparkles" class="w-5 h-5 stroke-[2.5]"></i><span>สร้างลิงก์ป้องกันการแชร์ (Generate Secure Link)</span>`;
+          btn.innerHTML = `<i data-lucide="sparkles" class="w-5 h-5 stroke-[2.5]"></i><span>สร้างลิงค์</span>`;
           lucide.createIcons();
         }
       });
 
       // Real-time table listener
-      onValue(ref(db, 'apk_links'), (snapshot) => {
+      db.ref('apk_links').on('value', (snapshot) => {
         const tbody = document.getElementById('links-table-body');
         const data = snapshot.val();
 
@@ -950,12 +1173,12 @@
       });
     }
 
-    window.copyGeneratedUrl = function() {
+    function copyGeneratedUrl() {
       const val = document.getElementById('generated-url-output').value;
       if (val) copyTextToClipboard(val);
-    };
+    }
 
-    window.resetDeviceLock = async function(token) {
+    async function resetDeviceLock(token) {
       const ok = await askConfirmation(
         'รีเซ็ตปลดล็อกเครื่อง (Reset Device Lock)',
         'ต้องการล้างข้อมูลเครื่องที่ผูกไว้กับลิงก์นี้ใช่หรือไม่? หลังจากรีเซ็ต อุปกรณ์เครื่องถัดไปที่เปิดลิงก์จะได้รับสิทธิ์เป็นเจ้าของเครื่องใหม่'
@@ -963,7 +1186,7 @@
       if (!ok) return;
 
       try {
-        await update(ref(db, `apk_links/${token}`), {
+        await db.ref(`apk_links/${token}`).update({
           lockedDeviceId: null,
           lockedDeviceSummary: null,
           lockedUserAgent: null,
@@ -974,9 +1197,9 @@
       } catch (err) {
         showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
       }
-    };
+    }
 
-    window.deleteLinkRecord = async function(token) {
+    async function deleteLinkRecord(token) {
       const ok = await askConfirmation(
         'ลบลิงก์ดาวน์โหลดถาวร',
         'ต้องการลบลิงก์นี้ออกจากระบบใช่หรือไม่? ผู้ใช้จะไม่สามารถเปิดดาวน์โหลดผ่านลิงก์นี้ได้อีก'
@@ -984,12 +1207,12 @@
       if (!ok) return;
 
       try {
-        await remove(ref(db, `apk_links/${token}`));
+        await db.ref(`apk_links/${token}`).remove();
         showToast('ลบลิงก์ออกจากระบบแล้ว');
       } catch (err) {
         showToast('เกิดข้อผิดพลาด: ' + err.message, 'error');
       }
-    };
+    }
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -1004,7 +1227,6 @@
     let verifiedRecord = null;
 
     async function initDownloadPortal(token) {
-      // STEP 1: Check for In-App Browser BEFORE touching Firebase or locking!
       const inAppName = detectInAppBrowser();
       if (inAppName) {
         document.getElementById('state-loading').classList.add('hidden');
@@ -1013,13 +1235,12 @@
         document.getElementById('inapp-detected-badge').textContent = `ตรวจพบการเปิดผ่านแอป ${inAppName}`;
         document.getElementById('open-in-chrome-btn').href = buildChromeIntentUrl(window.location.href);
         lucide.createIcons();
-        return; // Halt here so device is NOT locked inside LINE/Messenger
+        return;
       }
 
-      // STEP 2: Verify Token against Firebase Realtime Database
-      const linkRef = ref(db, `apk_links/${token}`);
+      const linkRef = db.ref(`apk_links/${token}`);
       try {
-        const snapshot = await get(linkRef);
+        const snapshot = await linkRef.once('value');
         document.getElementById('state-loading').classList.add('hidden');
 
         if (!snapshot.exists()) {
@@ -1039,10 +1260,9 @@
           return;
         }
 
-        // Case A: First genuine browser access -> Lock to this device immediately!
         if (!record.lockedDeviceId) {
           const now = Date.now();
-          await update(linkRef, {
+          await linkRef.update({
             lockedDeviceId: CURRENT_DEVICE_ID,
             lockedDeviceSummary: CURRENT_DEVICE_SUMMARY,
             lockedUserAgent: navigator.userAgent || '',
@@ -1057,7 +1277,6 @@
           return;
         }
 
-        // Case B: Already locked -> Verify Device ID match
         if (record.lockedDeviceId === CURRENT_DEVICE_ID) {
           const count = record.downloadCount || 0;
           if (record.lockMode === 'strict_once' && count >= 1) {
@@ -1069,7 +1288,6 @@
           }
           showAuthorizedPortal(record, false);
         } else {
-          // Case C: Different device -> Deny Access!
           showBlockedPortal(record);
         }
 
@@ -1137,20 +1355,17 @@
       lucide.createIcons();
     }
 
-    // Handle Download Button Click: Increment downloadCount in Firebase & trigger direct download
-    window.handleApkDownloadClick = function(event) {
+    function handleApkDownloadClick(event) {
       if (!verifiedRecord) {
         event.preventDefault();
         return false;
       }
 
       const token = verifiedRecord.token;
-      const linkRef = ref(db, `apk_links/${token}`);
-      const targetUrl = verifiedRecord.apkUrl;
+      const linkRef = db.ref(`apk_links/${token}`);
       const isOneTime = verifiedRecord.lockMode === 'strict_once';
 
-      // Asynchronously verify & increment count without blocking the native <a download> gesture
-      get(linkRef).then((snap) => {
+      linkRef.once('value').then((snap) => {
         const latest = snap.val();
         if (!latest || latest.revoked || latest.lockedDeviceId !== CURRENT_DEVICE_ID) {
           showToast('สิทธิ์การดาวน์โหลดถูกยกเลิกแล้ว', 'error');
@@ -1164,7 +1379,7 @@
         }
 
         const nextCount = (latest.downloadCount || 0) + 1;
-        update(linkRef, {
+        linkRef.update({
           downloadCount: nextCount,
           lastDownloadedAt: Date.now()
         });
@@ -1184,9 +1399,8 @@
         }, 2500);
       }
 
-      // Allow default <a href="..." download="app-debug.apk"> behavior to proceed cleanly on Android Chrome
       return true;
-    };
+    }
 
     window.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
